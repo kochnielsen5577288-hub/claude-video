@@ -171,3 +171,75 @@ If you already watched a video this session and the user asks a follow-up, do **
 **Bundled scripts:** `scripts/watch.py` (entry point), `scripts/download.py` (yt-dlp wrapper), `scripts/frames.py` (ffmpeg frame extraction), `scripts/transcribe.py` (caption selection + Whisper orchestration), `scripts/whisper.py` (Groq / OpenAI clients), `scripts/setup.py` (preflight + installer)
 
 Review scripts before first use to verify behavior.
+
+---
+
+# /x-earn — X Monetization Roadmap
+
+**name:** x-earn
+**description:** Build a step-by-step monetization roadmap for X (Twitter/X). Generates niche-specific revenue stream recommendations, content strategy, posting schedule, hook templates, and a 30-day action plan. Optionally integrates with `/watch` to analyze competitor X videos.
+**argument-hint:** `<niche> [--followers N] [--goal N] [--videos url1 url2 ...]`
+**allowed-tools:** Bash, Read, AskUserQuestion
+**user-invocable:** true
+
+## When to use
+
+- User asks how to make money on X / Twitter.
+- User wants a content strategy or monetization plan for X.
+- User wants to analyze competitor X videos for hooks, CTAs, or structure.
+- User types `/x-earn <niche>` or describes a goal like "earn $3k/month on X".
+
+## Step 1 — Gather inputs
+
+If the user invokes `/x-earn` without arguments, use `AskUserQuestion` to collect:
+1. **Niche** (required) — e.g. "personal finance", "AI tools", "fitness", "SaaS marketing"
+2. **Current follower count** (optional, default 0) — affects which revenue streams are unlocked
+3. **Monthly revenue goal in USD** (optional, default $1,000)
+4. **Competitor X video URLs** (optional) — videos to watch and analyze for content insights
+
+## Step 2 — Run the roadmap generator
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/x_earn.py" "<niche>" \
+  --followers <N> \
+  --goal <N> \
+  [--videos <url1> <url2> ...]
+```
+
+The script outputs a full markdown report. Present it to the user as-is — it is already structured for reading.
+
+Flags:
+- `--followers N` — current X follower count (integer, default 0)
+- `--goal N` — monthly revenue target in USD (integer, default 1000)
+- `--videos URL ...` — one or more X video URLs for competitive analysis
+- `--json` — emit structured JSON instead of markdown (useful for branching logic)
+
+## Step 3 — Analyze competitor videos (if provided)
+
+If `--videos` were passed, run the full `/watch` pipeline for each URL:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/watch.py" "<url>"
+```
+
+Then `Read` each frame and answer:
+- What hook do they open with in the first 3 seconds?
+- How is the content structured (problem → solution, story → lesson, list, etc.)?
+- What CTA appears and when (subscribe, link in bio, reply, share)?
+- What monetization signals are visible (product mention, course plug, affiliate link)?
+
+Summarize findings in a "Competitor Insights" section appended after the roadmap.
+
+## Step 4 — Present the complete plan
+
+Deliver the full roadmap report followed by any competitor video insights. End with a concrete next step: the single highest-leverage action the user should take today based on their stage (starter / growth / scale).
+
+## Failure modes
+
+- **No niche provided** → `AskUserQuestion` before proceeding.
+- **Video URL fails to download** → skip that URL, note it, continue with the others.
+- **Follower count is 0** → generate the plan for 0 followers (services + digital products unlock first); tell the user which streams unlock at 500, 1k, and 10k.
+
+## Script location
+
+`scripts/x_earn.py` — standalone, no external dependencies beyond Python stdlib.
